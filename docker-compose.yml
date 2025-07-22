@@ -14,7 +14,7 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "9301:3000" # Frontend on localhost:9301
+      - "9301:80" # Frontend on localhost:9301
     depends_on:
       - backend
     networks:
