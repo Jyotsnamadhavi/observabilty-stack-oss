@@ -2,7 +2,7 @@
 const express = require('express');
 const promClient = require('prom-client');
 const winston = require('winston');
-
+const cors = require('cors');
 // --- OpenTelemetry tracing setup (Jaeger exporter) ---
 const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
@@ -17,6 +17,7 @@ const sdk = new NodeSDK({
 sdk.start();
 
 const app = express();
+app.use(cors()); // Enable CORS for all routes
 app.use(express.json());
 
 // --- Winston logger setup ---

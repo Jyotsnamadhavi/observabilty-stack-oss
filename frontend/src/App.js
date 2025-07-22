@@ -11,7 +11,7 @@ function App() {
     setError(null);
     setStatus(null);
     try {
-      const res = await fetch(`/track/${shipmentId}`);
+      const res = await fetch(`http://localhost:9302/track/${shipmentId}`);
       if (!res.ok) throw new Error('Not found');
       const data = await res.json();
       setStatus(data.status);
@@ -36,8 +36,8 @@ function App() {
       <hr style={{ margin: '2rem 0' }} />
       <h2>Grafana Dashboard</h2>
       <p>
-        Once the stack is running, open <b>Grafana</b> at <code>http://localhost:3002</code>.<br/>
-        Add Prometheus as a data source (URL: <code>http://prometheus:9090</code> in Docker).<br/>
+        Once the stack is running, open <b>Grafana</b> at <code>http://localhost:3002</code>.<br />
+        Add Prometheus as a data source (URL: <code>http://prometheus:9090</code> in Docker).<br />
         Import the provided dashboard JSON to visualize backend metrics.
       </p>
     </div>
