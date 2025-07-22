@@ -1,0 +1,88 @@
+version: '3.8'
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "9302:3000" # Backend API on localhost:9302
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - jaeger
+    networks:
+      - observability
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "9301:3000" # Frontend on localhost:9301
+    depends_on:
+      - backend
+    networks:
+      - observability
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alert.rules.yml:/etc/prometheus/alert.rules.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+    ports:
+      - "9190:9090" # Prometheus on localhost:9190
+    networks:
+      - observability
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "9300:3000" # Grafana on localhost:9300
+    networks:
+      - observability
+    depends_on:
+      - prometheus
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "9201:9200" # Elasticsearch on localhost:9201
+    networks:
+      - observability
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.13.4
+    volumes:
+      - ./logstash.conf:/usr/share/logstash/pipeline/logstash.conf
+    ports:
+      - "9500:5000" # Logstash on localhost:9500
+    depends_on:
+      - elasticsearch
+    networks:
+      - observability
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.13.4
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "9601:5601" # Kibana on localhost:9601
+    depends_on:
+      - elasticsearch
+    networks:
+      - observability
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.56
+    ports:
+      - "17686:16686" # Jaeger UI on localhost:17686
+      - "16831:6831/udp" # agent
+      - "16832:6832/udp" # agent
+      - "14268:14268" # collector
+    networks:
+      - observability
+
+networks:
+  observability:
+    driver: bridge 
