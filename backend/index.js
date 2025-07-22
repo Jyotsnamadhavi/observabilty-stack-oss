@@ -64,8 +64,22 @@ app.get('/track/:shipmentId', (req, res) => {
 });
 
 // --- Prometheus metrics endpoint ---
+// This endpoint exposes all collected metrics in Prometheus format. Prometheus scrapes this endpoint every 5 seconds to collect metrics. Prometheus comes with a built-in time-series database that stores data, metrics in. We can also add persisitent storage.
 app.get('/metrics', async (req, res) => {
+  // Set the response header to tell Prometheus this is metrics data
+  // promClient.register.contentType returns: 'text/plain; version=0.0.4; charset=utf-8'
+  // This is the official Prometheus exposition format
   res.set('Content-Type', promClient.register.contentType);
+  
+  // Collect ALL metrics from the prom-client registry and send them
+  // This includes:
+  // - http_requests_total (our custom counter)
+  // - http_request_duration_seconds (our custom histogram) 
+  // - Default Node.js metrics (CPU, memory, etc.)
+  // The response will be in Prometheus text format like: Can be seen in the browser http://localhost:9302/metrics
+  // # HELP http_requests_total Total HTTP requests
+  // # TYPE http_requests_total counter
+  // http_requests_total{method="GET",route="/track/123",status="200"} 5
   res.end(await promClient.register.metrics());
 });
 
@@ -73,3 +87,4 @@ const PORT = 3000;
 app.listen(PORT, () => {
   logger.info(`Backend listening on port ${PORT}`);
 }); 
+

@@ -6,6 +6,37 @@ This project demonstrates open-source observability tools for a shipment trackin
 - **ELK Stack** (log aggregation)
 - **Jaeger** (distributed tracing)
 
+## Concepts
+### Prometheus
+Prometheus is a time-series database and monitoring system that collects metrics from applications via HTTP endpoints. It uses a pull-based model where Prometheus scrapes /metrics endpoints every few seconds to gather data. Metrics are stored in its built-in time-series database with efficient compression and retention policies. We can also add persisitent storage. Prometheus uses PromQL (Prometheus Query Language) for powerful metric queries and supports alerting rules to trigger notifications when thresholds are exceeded.
+
+### Grafana
+Grafana is a visualization layer that queries external data sources. Grafana stores only dashboard configurations, user preferences, and data source connections in its internal SQLite database (or PostgreSQL/MySQL in production). 
+The actual metrics data comes from Prometheus, logs from Elasticsearch, and traces from Jaeger. Grafana acts as a unified dashboard that queries multiple data sources in real-time to display charts and graphs.
+
+##Logstash
+
+---
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Backend       │    │   Prometheus    │    │   Grafana       │
+│   (Node.js)     │───▶│   (Metrics)     │───▶│   (Metrics      │
+│                 │    │                 │    │    Dashboard)   │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+         │
+         │ (logs)
+         ▼
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Logstash      │───▶│  Elasticsearch  │───▶│   Kibana        │
+│   (Log Proc)    │    │   (Log Store)   │    │   (Log Search)  │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+         │
+         │ (traces)
+         ▼
+┌─────────────────┐
+│   Jaeger        │
+│   (Tracing)     │
+└─────────────────┘
+
 ## Folder Structure
 ```
 observability/
@@ -19,7 +50,7 @@ observability/
   README.md
 ```
 
----
+
 
 ## Quick Start: One Command (Recommended)
 
@@ -82,4 +113,3 @@ docker-compose down
 
 ---
 
-**Happy Observing!** 
