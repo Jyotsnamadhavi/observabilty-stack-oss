@@ -122,10 +122,11 @@ docker-compose down
 
 ---
 
-## Next Steps
-- Try breaking the backend to trigger alerts
-- Add more endpoints or metrics
-- Explore logs in Kibana and traces in Jaeger
+## Additional configs
+- Use docker , it is easy to setup and really helps you orchestrate all these tools, otherwise its kind of cumbersome to handle each one of them.
+- Creating grafana view, for this you may need to ad the data sourc e as Prometheus (url http://prometheus:9090/ )in connections menu. Once that is done, you can import the grafana-shipment-dashboard.json. In case no data is show check the PromQl query and add query ther if empty.
+- Viweing data on Kibana, you need to create a data view , and give a pattern for logs simialr to backend * , then you will see all logs from backend
+- 
 
 ---
 ## Misc
@@ -177,3 +178,5 @@ docker volume prune -f //reclaims space
 docker builder prune -f
 docker-compose build --no-cache
 docker-compose up -d
+
+### 
