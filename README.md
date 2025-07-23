@@ -169,3 +169,11 @@ ELASTICSEARCH_URL=http://elasticsearch:9200
 - **Services** use container names, not localhost
 - **Isolation** - services can't see host ports
 
+## Coomon Issues while developing this project
+### remove cache and rebuild docker containers
+docker-compose down
+docker system prune -f // reclaims space
+docker volume prune -f //reclaims space
+docker builder prune -f
+docker-compose build --no-cache
+docker-compose up -d

@@ -36,7 +36,7 @@ function App() {
       <hr style={{ margin: '2rem 0' }} />
       <h2>Grafana Dashboard</h2>
       <p>
-        Once the stack is running, open <b>Grafana</b> at <code>http://localhost:3002</code>.<br />
+        Once the stack is running, open <b>Grafana</b> at <code>http://localhost:9300</code>.<br />
         Add Prometheus as a data source (URL: <code>http://prometheus:9090</code> in Docker).<br />
         Import the provided dashboard JSON to visualize backend metrics.
       </p>
