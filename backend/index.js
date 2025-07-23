@@ -9,17 +9,29 @@ const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
 const { JaegerExporter } = require('@opentelemetry/exporter-jaeger');
 const { Resource } = require('@opentelemetry/resources');
-const { SemanticResourceAttributes } = require('@opentelemetry/semantic-conventions');
 
 const sdk = new NodeSDK({
   resource: new Resource({
-    [SemanticResourceAttributes.SERVICE_NAME]: 'backend',
+    'service.name': 'backend',
+    'service.version': '1.0.0',
+    'deployment.environment': 'development',
   }),
   traceExporter: new JaegerExporter({
     host: 'jaeger', // Jaeger container hostname in Docker
     port: 6832,
   }),
-  instrumentations: [getNodeAutoInstrumentations()],
+  instrumentations: [
+    getNodeAutoInstrumentations({
+      // Reduce noise from automatic instrumentation
+      '@opentelemetry/instrumentation-http': {
+        ignoreIncomingPaths: ['/metrics', '/health'],
+        ignoreOutgoingUrls: ['http://localhost:9201/health'],
+      },
+      '@opentelemetry/instrumentation-express': {
+        ignoreLayers: ['/metrics', '/health'],
+      },
+    }),
+  ],
 });
 sdk.start();
 
@@ -101,7 +113,7 @@ const httpRequestDuration = new promClient.Histogram({
 const shipments = {};
 let idCounter = 1;
 
-// --- Middleware to record metrics ---
+// --- Prometheus metrics middleware ---
 app.use((req, res, next) => {
   const end = httpRequestDuration.startTimer({ method: req.method, route: req.path });
   res.on('finish', () => {
@@ -111,43 +123,41 @@ app.use((req, res, next) => {
   next();
 });
 
-// --- API endpoint: Track shipment by ID ---
-app.get('/track/:shipmentId', (req, res) => {
-  const { shipmentId } = req.params;
-  
-  // Add manual tracing
+// --- OpenTelemetry HTTP middleware (Production-ready) ---
+app.use((req, res, next) => {
   const { trace } = require('@opentelemetry/api');
   const tracer = trace.getTracer('backend');
   
-  const span = tracer.startSpan('track-shipment');
+  // Auto-create span for all HTTP requests
+  const span = tracer.startSpan(`${req.method} ${req.route?.path || req.path}`);
   
-  // Add HTTP request details
+  // Standard HTTP attributes
   span.setAttribute('http.method', req.method);
   span.setAttribute('http.url', req.url);
-  span.setAttribute('http.route', req.route?.path || '/track/:shipmentId');
+  span.setAttribute('http.route', req.route?.path || req.path);
   span.setAttribute('http.target', req.originalUrl);
-  span.setAttribute('http.host', req.get('host'));
-  span.setAttribute('http.user_agent', req.get('user-agent'));
+  span.setAttribute('http.host', req.get('host') || 'localhost:9302');
+  span.setAttribute('http.user_agent', req.get('user-agent') || 'unknown');
   
-  // Add business logic attributes
-  span.setAttribute('shipment.id', shipmentId);
-  
-  try {
-    // Return a fake status for demo
-    const status = ['in transit', 'delivered', 'pending'][shipmentId % 3];
-    logger.info({ event: 'track', shipmentId, status });
-    
-    span.setAttribute('shipment.status', status);
-    span.setAttribute('http.status_code', 200);
-    
-    res.json({ shipmentId, status });
-  } catch (error) {
-    span.recordException(error);
-    span.setAttribute('http.status_code', 500);
-    res.status(500).json({ error: 'Tracking failed' });
-  } finally {
+  // Track response
+  res.on('finish', () => {
+    span.setAttribute('http.status_code', res.statusCode);
+    span.setAttribute('http.response_size', res.get('content-length') || 0);
     span.end();
-  }
+  });
+  
+  next();
+});
+
+// --- API endpoint: Track shipment by ID (Clean, no manual tracing) ---
+app.get('/track/:shipmentId', (req, res) => {
+  const { shipmentId } = req.params;
+  
+  // Simple business logic - no manual tracing needed
+  const status = ['in transit', 'delivered', 'pending'][shipmentId % 3];
+  
+  logger.info({ event: 'track', shipmentId, status });
+  res.json({ shipmentId, status });
 });
 
 // --- Prometheus metrics endpoint ---
