@@ -4,7 +4,7 @@ This project demonstrates open-source observability tools for a shipment trackin
 - **Prometheus** (metrics collection & alerting)
 - **Grafana** (dashboard visualization)
 - **ELK Stack** (log aggregation)
-- **Jaeger** (distributed tracing)
+- **Jaeger & Opentelemetry** (distributed tracing)
 
 ## Concepts
 ### Prometheus
@@ -14,7 +14,15 @@ Prometheus is a time-series database and monitoring system that collects metrics
 Grafana is a visualization layer that queries external data sources. Grafana stores only dashboard configurations, user preferences, and data source connections in its internal SQLite database (or PostgreSQL/MySQL in production). 
 The actual metrics data comes from Prometheus, logs from Elasticsearch, and traces from Jaeger. Grafana acts as a unified dashboard that queries multiple data sources in real-time to display charts and graphs.
 
-##Logstash
+## ELK
+ELK = Elasticsearch (database) + Logstash (data processor) + Kibana (UI)
+Kibana Dev Tools → GET backend-logs-*/_search → {"query": {"match": {"shipmentId": "22"}}}
+
+We send our logs to Logstash using Winston, which formats the data into structured log entries. Logstash then processes and forwards these logs to Elasticsearch, where they are indexed—though the exact fields used for indexing depend on the Logstash configuration (some are indexed by default, others can be specified in logstash.conf. By default, Elasticsearch indexes all fields in a document unless specified otherwise). Kibana reads from Elasticsearch and provides powerful search and visualization capabilities based on the indexed log data.
+
+## Open Telemetry & jaeger
+Open telemtry Wraps HTTP requests automatically. Traces database calls (if using supported DBs). Monitors function calls and execution time. Collects metrics without code changes
+jaeger is used to Receives traces from OpenTelemetry .Stores them in its database. Indexes for fast searching. Manages trace retention
 
 ## Other tools
 Tools like New Relic, Datadog, and Splunk provide similar features, but they are paid services with high costs. Open-source solutions (OSS) give us more control as we scale, keep data on our servers, enable custom dashboards, and aren't limited by vendor-specific features.
@@ -66,12 +74,18 @@ observability/
 ---
 
 ## Access the Services
-- **Frontend (React app):** [http://localhost:3001](http://localhost:3001)
-- **Backend API:** [http://localhost:3000/track/1](http://localhost:3000/track/1)
-- **Prometheus:** [http://localhost:9090](http://localhost:9090)
-- **Grafana:** [http://localhost:3002](http://localhost:3002)
-- **Kibana:** [http://localhost:5601](http://localhost:5601)
-- **Jaeger:** [http://localhost:16686](http://localhost:16686)
+
+### **🌐 External Access (Host Ports)**
+These are the ports you use from your browser/terminal:
+
+- **Frontend:** [http://localhost:9301](http://localhost:9301)
+- **Backend API:** [http://localhost:9302](http://localhost:9302)
+- **Prometheus:** [http://localhost:9190](http://localhost:9190)
+- **Grafana:** [http://localhost:9300](http://localhost:9300)
+- **Kibana:** [http://localhost:9601](http://localhost:9601)
+- **Jaeger:** [http://localhost:17686](http://localhost:17686)
+- **Elasticsearch:** [http://localhost:9201](http://localhost:9201)
+- **Elasticsearch Head:** [http://localhost:9100](http://localhost:9100)
 
 ---
 
@@ -114,4 +128,44 @@ docker-compose down
 - Explore logs in Kibana and traces in Jaeger
 
 ---
+## Misc
+
+### ** Port Mapping Explanation**
+
+#### **Docker Port Mapping: `HOST_PORT:CONTAINER_PORT`**
+```yaml
+# Example from docker-compose.yml
+ports:
+  - "9302:3000"  # Host:Container
+  # ↑           ↑
+  # External    Internal
+  # Port        Port
+```
+
+#### **What This Means:**
+- **Host Port (9302):** What you use in browser/curl
+- **Container Port (3000):** What the service uses internally
+- **Mapping:** `localhost:9302` → `container:3000`
+
+### **Internal Service Communication**
+
+#### **Services Talk Using Container Names:**
+```yaml
+# Backend connects to Elasticsearch
+ELASTICSEARCH_URL=http://elasticsearch:9200
+# ↑                    ↑
+# Container name       Container port
+```
+
+#### **Internal Network:**
+- **Backend** → **Elasticsearch:** `elasticsearch:9200`
+- **Backend** → **Logstash:** `logstash:5001`
+- **Backend** → **Jaeger:** `jaeger:6832`
+- **Kibana** → **Elasticsearch:** `elasticsearch:9200`
+
+#### **Why This Works:**
+- **Docker Compose** creates internal network
+- **Container names** are DNS resolvable
+- **Services** use container names, not localhost
+- **Isolation** - services can't see host ports
 

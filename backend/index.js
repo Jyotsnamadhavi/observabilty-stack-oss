@@ -8,7 +8,13 @@ const http = require('http');
 const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
 const { JaegerExporter } = require('@opentelemetry/exporter-jaeger');
+const { Resource } = require('@opentelemetry/resources');
+const { SemanticResourceAttributes } = require('@opentelemetry/semantic-conventions');
+
 const sdk = new NodeSDK({
+  resource: new Resource({
+    [SemanticResourceAttributes.SERVICE_NAME]: 'backend',
+  }),
   traceExporter: new JaegerExporter({
     host: 'jaeger', // Jaeger container hostname in Docker
     port: 6832,
@@ -108,10 +114,40 @@ app.use((req, res, next) => {
 // --- API endpoint: Track shipment by ID ---
 app.get('/track/:shipmentId', (req, res) => {
   const { shipmentId } = req.params;
-  // Return a fake status for demo
-  const status = ['in transit', 'delivered', 'pending'][shipmentId % 3];
-  logger.info({ event: 'track', shipmentId, status });
-  res.json({ shipmentId, status });
+  
+  // Add manual tracing
+  const { trace } = require('@opentelemetry/api');
+  const tracer = trace.getTracer('backend');
+  
+  const span = tracer.startSpan('track-shipment');
+  
+  // Add HTTP request details
+  span.setAttribute('http.method', req.method);
+  span.setAttribute('http.url', req.url);
+  span.setAttribute('http.route', req.route?.path || '/track/:shipmentId');
+  span.setAttribute('http.target', req.originalUrl);
+  span.setAttribute('http.host', req.get('host'));
+  span.setAttribute('http.user_agent', req.get('user-agent'));
+  
+  // Add business logic attributes
+  span.setAttribute('shipment.id', shipmentId);
+  
+  try {
+    // Return a fake status for demo
+    const status = ['in transit', 'delivered', 'pending'][shipmentId % 3];
+    logger.info({ event: 'track', shipmentId, status });
+    
+    span.setAttribute('shipment.status', status);
+    span.setAttribute('http.status_code', 200);
+    
+    res.json({ shipmentId, status });
+  } catch (error) {
+    span.recordException(error);
+    span.setAttribute('http.status_code', 500);
+    res.status(500).json({ error: 'Tracking failed' });
+  } finally {
+    span.end();
+  }
 });
 
 // --- Prometheus metrics endpoint ---
