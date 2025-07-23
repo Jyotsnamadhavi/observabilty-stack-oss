@@ -16,6 +16,8 @@ The actual metrics data comes from Prometheus, logs from Elasticsearch, and trac
 
 ##Logstash
 
+## Other tools
+Tools like New Relic, Datadog, and Splunk provide similar features, but they are paid services with high costs. Open-source solutions (OSS) give us more control as we scale, keep data on our servers, enable custom dashboards, and aren't limited by vendor-specific features.
 ---
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   Backend       │    │   Prometheus    │    │   Grafana       │
