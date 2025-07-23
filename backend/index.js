@@ -3,6 +3,7 @@ const express = require('express');
 const promClient = require('prom-client');
 const winston = require('winston');
 const cors = require('cors');
+const http = require('http');
 // --- OpenTelemetry tracing setup (Jaeger exporter) ---
 const { NodeSDK } = require('@opentelemetry/sdk-node');
 const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
@@ -20,10 +21,60 @@ const app = express();
 app.use(cors()); // Enable CORS for all routes
 app.use(express.json());
 
-// --- Winston logger setup ---
+// --- Custom HTTP transport for Logstash ---
+class HTTPTransport extends winston.Transport {
+  constructor(options) {
+    super(options);
+    this.host = options.host || 'logstash';
+    this.port = options.port || 5001;
+  }
+
+  log(info, callback) {
+    const logData = JSON.stringify(info) + '\n';
+    
+    const options = {
+      hostname: this.host,
+      port: this.port,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(logData)
+      }
+    };
+
+    const req = http.request(options, (res) => {
+      // Log sent successfully
+    });
+
+    req.on('error', (err) => {
+      console.error('HTTP transport error:', err.message);
+    });
+
+    req.write(logData);
+    req.end();
+    
+    callback();
+  }
+}
+
+// --- Winston logger setup with ELK integration ---
 const logger = winston.createLogger({
-  transports: [new winston.transports.Console()],
-  format: winston.format.json(),
+  level: 'info',
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.json()
+  ),
+  transports: [
+    // Console transport (for development)
+    new winston.transports.Console({
+      format: winston.format.simple()
+    }),
+    // Custom HTTP transport to Logstash (for ELK stack)
+    new HTTPTransport({
+      host: 'logstash',
+      port: 5001
+    })
+  ]
 });
 
 // --- Prometheus metrics setup ---
